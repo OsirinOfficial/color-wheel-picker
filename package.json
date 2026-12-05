@@ -1,0 +1,14 @@
+{
+  "name": "color-wheel-picker",
+  "version": "0.1.0",
+  "description": "Web component: wybór koloru z koła barw bez ręcznego wpisywania kodów HEX",
+  "type": "module",
+  "main": "src/color-wheel-picker.js",
+  "files": ["src"],
+  "scripts": {
+    "start": "npx http-server . -p 8080 -o",
+    "test": "echo \"Testy zostaną dodane w spotkaniu 4\" && exit 0"
+  },
+  "keywords": ["web-components", "custom-element", "color-picker"],
+  "license": "MIT"
+}
