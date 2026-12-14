@@ -1,232 +1,470 @@
-const SIZE = 200;            // rozmiar koła w px
+import {
+  hsvToRgb,
+  rgbToHsv,
+  toHex,
+  parseHex,
+  formatColor,
+  harmonyPalette,
+} from './color-utils.js';
+
+const SIZE = 200;               // rozmiar koła w px
 const RADIUS = SIZE / 2;
+const MAX_PALETTE = 12;
+const DEFAULT_VALUE = '#3b82f6';
+const FORMATS = ['hex', 'rgb', 'hsl'];
 
 const template = document.createElement('template');
 template.innerHTML = `
   <style>
     :host {
+      --ccp-accent: #4f46e5;
+      --ccp-accent-soft: #eef2ff;
+      --ccp-bg: #ffffff;
+      --ccp-text: #111827;
+      --ccp-muted: #6b7280;
+      --ccp-border: #e5e7eb;
+      --ccp-radius: 16px;
       display: inline-block;
-      font-family: system-ui, sans-serif;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--ccp-text);
     }
-    .wrap {
+    .card {
+      box-sizing: border-box;
+      width: 440px;
+      max-width: 100%;
+      padding: 20px;
       display: flex;
       flex-direction: column;
+      gap: 20px;
+      background: var(--ccp-bg);
+      border: 1px solid var(--ccp-border);
+      border-radius: var(--ccp-radius);
+      box-shadow: 0 10px 30px rgba(17, 24, 39, 0.08);
+    }
+    .top {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      justify-content: center;
       align-items: center;
-      gap: 12px;
-      width: ${SIZE}px;
     }
     .wheel {
       position: relative;
       width: ${SIZE}px;
       height: ${SIZE}px;
+      flex: none;
     }
     canvas {
+      display: block;
       width: 100%;
       height: 100%;
       border-radius: 50%;
       cursor: crosshair;
       touch-action: none;
     }
+    canvas:focus-visible {
+      outline: 3px solid var(--ccp-accent);
+      outline-offset: 4px;
+    }
     .marker {
       position: absolute;
-      width: 14px;
-      height: 14px;
-      margin: -7px 0 0 -7px;
-      border: 2px solid #fff;
+      width: 16px;
+      height: 16px;
+      margin: -8px 0 0 -8px;
+      border: 3px solid #fff;
       border-radius: 50%;
-      box-shadow: 0 0 0 1px #000;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.3);
       pointer-events: none;
     }
-    .row {
+    .side {
+      flex: 1;
+      min-width: 180px;
       display: flex;
-      align-items: center;
-      gap: 8px;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .preview {
+      height: 72px;
+      border-radius: 12px;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+    }
+    .label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ccp-muted);
+    }
+    .brightness {
       width: 100%;
+      margin: 0;
+      accent-color: var(--ccp-accent);
     }
-    .swatch {
-      width: 36px;
-      height: 36px;
-      flex: none;
-      border-radius: 8px;
-      border: 1px solid #0003;
+    .out-row {
+      display: flex;
+      gap: 8px;
     }
-    input {
+    select,
+    input[type="text"] {
+      font: inherit;
+      font-size: 14px;
+      padding: 9px 10px;
+      color: var(--ccp-text);
+      background: #fff;
+      border: 1px solid var(--ccp-border);
+      border-radius: 10px;
+    }
+    select {
+      cursor: pointer;
+    }
+    .output {
       flex: 1;
       min-width: 0;
-      padding: 8px 10px;
-      font: inherit;
+      font-family: ui-monospace, Menlo, Consolas, monospace;
       text-transform: uppercase;
-      border: 1px solid #999;
-      border-radius: 8px;
     }
-    input.invalid {
-      border-color: #d33;
-      outline-color: #d33;
+    .output[readonly] {
+      background: #f9fafb;
+      color: var(--ccp-muted);
+    }
+    .output.invalid {
+      border-color: #dc2626;
+    }
+    button {
+      font: inherit;
+      font-weight: 600;
+      padding: 9px 14px;
+      color: #fff;
+      background: var(--ccp-accent);
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: filter 0.15s, transform 0.05s;
+    }
+    button:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+    button:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .ghost {
+      color: var(--ccp-accent);
+      background: var(--ccp-accent-soft);
+    }
+    button:focus-visible,
+    select:focus-visible,
+    input:focus-visible {
+      outline: 3px solid var(--ccp-accent);
+      outline-offset: 2px;
+    }
+    .status {
+      min-height: 16px;
+      font-size: 12px;
+      color: var(--ccp-accent);
+    }
+    .palette {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-top: 18px;
+      border-top: 1px solid var(--ccp-border);
+    }
+    .palette-head {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .palette-title {
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .palette-tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .palette-tools button {
+      padding: 7px 10px;
+      font-size: 13px;
+    }
+    .strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+      gap: 10px;
+    }
+    .empty {
+      grid-column: 1 / -1;
+      padding: 14px;
+      font-size: 13px;
+      color: var(--ccp-muted);
+      text-align: center;
+      border: 1px dashed var(--ccp-border);
+      border-radius: 12px;
+    }
+    .item {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sw {
+      height: 56px;
+      padding: 0;
+      background: none;
+      border-radius: 12px;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+      transition: transform 0.12s;
+    }
+    .sw:hover {
+      transform: translateY(-2px);
+    }
+    .sw[aria-pressed="true"] {
+      box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--ccp-accent);
+    }
+    .caption {
+      font: 12px ui-monospace, Menlo, Consolas, monospace;
+      text-align: center;
+      text-transform: uppercase;
+      color: var(--ccp-muted);
+    }
+    .rm {
+      display: none;
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      font-size: 13px;
+      line-height: 22px;
+      border-radius: 50%;
+      background: #111827;
+    }
+    .item:hover .rm,
+    .item:focus-within .rm {
+      display: block;
+    }
+    @media (max-width: 480px) {
+      .card {
+        width: 100%;
+      }
     }
   </style>
-  <div class="wrap">
-    <div class="wheel">
-      <canvas width="${SIZE}" height="${SIZE}" part="wheel"></canvas>
-      <div class="marker" part="marker"></div>
+
+  <div class="card" part="card">
+    <div class="top">
+      <div class="wheel" part="wheel">
+        <canvas width="${SIZE}" height="${SIZE}" tabindex="0" role="application"
+                aria-label="Koło barw. Strzałki w lewo i w prawo zmieniają odcień, w górę i w dół nasycenie. Shift przyspiesza zmianę."></canvas>
+        <div class="marker" part="marker"></div>
+      </div>
+
+      <div class="side">
+        <div class="preview" part="preview"></div>
+
+        <div>
+          <span class="label" id="bri-label">Jasność</span>
+          <input class="brightness" type="range" min="0" max="100" step="1"
+                 aria-labelledby="bri-label" part="brightness">
+        </div>
+
+        <div>
+          <span class="label" id="fmt-label">Format</span>
+          <div class="out-row">
+            <select class="format" aria-labelledby="fmt-label" part="format">
+              <option value="hex">HEX</option>
+              <option value="rgb">RGB</option>
+              <option value="hsl">HSL</option>
+            </select>
+            <input class="output" type="text" spellcheck="false"
+                   aria-label="Wartość koloru" part="output">
+            <button type="button" class="copy" part="copy">Kopiuj</button>
+          </div>
+          <div class="status" role="status" aria-live="polite"></div>
+        </div>
+      </div>
     </div>
-    <div class="row">
-      <div class="swatch" part="swatch"></div>
-      <input type="text" maxlength="7" spellcheck="false"
-             aria-label="Kod HEX koloru" part="input">
-    </div>
+
+    <section class="palette" part="palette" aria-label="Paleta kolorów">
+      <div class="palette-head">
+        <span class="palette-title">Paleta</span>
+        <div class="palette-tools">
+          <select class="harmony" aria-label="Typ harmonii">
+            <option value="analogous">Analogiczna</option>
+            <option value="complementary">Komplementarna</option>
+            <option value="triadic">Triadyczna</option>
+            <option value="tetradic">Tetradyczna</option>
+            <option value="monochromatic">Monochromatyczna</option>
+          </select>
+          <button type="button" class="gen">Generuj</button>
+          <button type="button" class="ghost add">Dodaj kolor</button>
+          <button type="button" class="ghost copy-pal">Kopiuj CSS</button>
+          <button type="button" class="ghost clear">Wyczyść</button>
+        </div>
+      </div>
+      <div class="strip" aria-live="polite"></div>
+    </section>
   </div>
 `;
 
-/* ---------- Funkcje pomocnicze (konwersje kolorów) ---------- */
-
-// HSV (h: 0–360, s: 0–1, v: 0–1) -> [r, g, b] (0–255)
-function hsvToRgb(h, s, v) {
-  const c = v * s;
-  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
-  const m = v - c;
-  let r, g, b;
-  if (h < 60)       [r, g, b] = [c, x, 0];
-  else if (h < 120) [r, g, b] = [x, c, 0];
-  else if (h < 180) [r, g, b] = [0, c, x];
-  else if (h < 240) [r, g, b] = [0, x, c];
-  else if (h < 300) [r, g, b] = [x, 0, c];
-  else              [r, g, b] = [c, 0, x];
-  return [
-    Math.round((r + m) * 255),
-    Math.round((g + m) * 255),
-    Math.round((b + m) * 255),
-  ];
-}
-
-// [r, g, b] (0–255) -> HSV
-function rgbToHsv(r, g, b) {
-  r /= 255; g /= 255; b /= 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const d = max - min;
-  let h = 0;
-  if (d !== 0) {
-    if (max === r)      h = ((g - b) / d) % 6;
-    else if (max === g) h = (b - r) / d + 2;
-    else                h = (r - g) / d + 4;
-    h *= 60;
-    if (h < 0) h += 360;
-  }
-  const s = max === 0 ? 0 : d / max;
-  return { h, s, v: max };
-}
-
-// [r, g, b] -> "#rrggbb"
-function toHex([r, g, b]) {
-  return '#' + [r, g, b]
-    .map((n) => n.toString(16).padStart(2, '0'))
-    .join('');
-}
-
-// "#rgb" / "#rrggbb" / "rrggbb" -> [r, g, b] lub null, gdy niepoprawny
-function parseHex(str) {
-  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(str.trim());
-  if (!m) return null;
-  let hex = m[1];
-  if (hex.length === 3) hex = [...hex].map((c) => c + c).join('');
-  return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
-}
-
-/* ---------- Komponent ---------- */
-
 class ColorWheelPicker extends HTMLElement {
-  static observedAttributes = ['value'];
+  static formAssociated = true;
+  static observedAttributes = ['value', 'format'];
 
-  #hsv = { h: 0, s: 1, v: 1 };   // stan wewnętrzny: domyślnie czerwony
-  #canvas;
-  #marker;
-  #swatch;
-  #input;
+  #hsv = { h: 0, s: 0, v: 1 };
+  #format = 'hex';
+  #palette = [];
+  #internals;
+  #statusTimer = null;
+  #els = {};
 
   constructor() {
     super();
+    this.#internals = this.attachInternals();
+
     const root = this.attachShadow({ mode: 'open' });
     root.appendChild(template.content.cloneNode(true));
 
-    this.#canvas = root.querySelector('canvas');
-    this.#marker = root.querySelector('.marker');
-    this.#swatch = root.querySelector('.swatch');
-    this.#input = root.querySelector('input');
+    const $ = (sel) => root.querySelector(sel);
+    this.#els = {
+      canvas: $('canvas'),
+      marker: $('.marker'),
+      preview: $('.preview'),
+      bright: $('.brightness'),
+      format: $('.format'),
+      output: $('.output'),
+      copy: $('.copy'),
+      status: $('.status'),
+      strip: $('.strip'),
+      harmony: $('.harmony'),
+      gen: $('.gen'),
+      add: $('.add'),
+      copyPal: $('.copy-pal'),
+      clear: $('.clear'),
+    };
 
-    this.#drawWheel();
     this.#bindEvents();
-    this.#render();
+    this.value = DEFAULT_VALUE;
   }
 
   attributeChangedCallback(name, oldValue, newValue) {
-    if (name === 'value' && oldValue !== newValue) {
-      this.value = newValue;
-    }
+    if (oldValue === newValue) return;
+    if (name === 'value' && newValue) this.value = newValue;
+    if (name === 'format') this.format = newValue;
   }
 
-  // Aktualna wartość jako HEX
+  // Obsługa formularza: reset przywraca wartość z atrybutu value
+  formResetCallback() {
+    this.value = this.getAttribute('value') ?? DEFAULT_VALUE;
+  }
+
+  /* ---------- API publiczne ---------- */
+
   get value() {
-    const { h, s, v } = this.#hsv;
-    return toHex(hsvToRgb(h, s, v));
+    return toHex(this.#rgb());
   }
 
-  // Ustawienie wartości z kodu, np. picker.value = '#3498db'
   set value(hex) {
     const rgb = parseHex(hex);
     if (!rgb) return;
     this.#hsv = rgbToHsv(...rgb);
+    this.#drawWheel();
+    this.#render();
+    this.#renderPalette();
+  }
+
+  get format() {
+    return this.#format;
+  }
+
+  set format(f) {
+    this.#format = FORMATS.includes(f) ? f : 'hex';
+    this.#els.format.value = this.#format;
     this.#render();
   }
 
-  // Rysuje koło barw (jasność = 1) piksel po pikselu
-  #drawWheel() {
-    const ctx = this.#canvas.getContext('2d');
-    const img = ctx.createImageData(SIZE, SIZE);
-
-    for (let y = 0; y < SIZE; y++) {
-      for (let x = 0; x < SIZE; x++) {
-        const dx = x + 0.5 - RADIUS;
-        const dy = y + 0.5 - RADIUS;
-        const dist = Math.hypot(dx, dy) / RADIUS;
-        if (dist > 1) continue;            // poza kołem: przezroczysty
-
-        let h = (Math.atan2(dy, dx) * 180) / Math.PI;
-        if (h < 0) h += 360;
-
-        const [r, g, b] = hsvToRgb(h, dist, 1);
-        const i = (y * SIZE + x) * 4;
-        img.data[i]     = r;
-        img.data[i + 1] = g;
-        img.data[i + 2] = b;
-        img.data[i + 3] = 255;
-      }
-    }
-    ctx.putImageData(img, 0, 0);
+  get palette() {
+    return [...this.#palette];
   }
 
+  set palette(list) {
+    const colors = (Array.isArray(list) ? list : [])
+      .map((c) => parseHex(c))
+      .filter(Boolean)
+      .map((rgb) => toHex(rgb));
+    this.#setPalette([...new Set(colors)]);
+  }
+
+  /* ---------- Zdarzenia ---------- */
+
   #bindEvents() {
-    this.#canvas.addEventListener('pointerdown', (e) => {
-      this.#canvas.setPointerCapture(e.pointerId);
+    const { canvas, bright, format, output, copy, gen, harmony, add, copyPal, clear } = this.#els;
+
+    canvas.addEventListener('pointerdown', (e) => {
+      canvas.focus();
+      canvas.setPointerCapture(e.pointerId);
       this.#pick(e);
     });
 
-    this.#canvas.addEventListener('pointermove', (e) => {
-      if (this.#canvas.hasPointerCapture(e.pointerId)) this.#pick(e);
+    canvas.addEventListener('pointermove', (e) => {
+      if (canvas.hasPointerCapture(e.pointerId)) this.#pick(e);
     });
 
-    this.#input.addEventListener('input', () => {
-      const rgb = parseHex(this.#input.value);
-      this.#input.classList.toggle('invalid', !rgb);
+    canvas.addEventListener('keydown', (e) => this.#onKey(e));
+
+    bright.addEventListener('input', () => {
+      this.#hsv = { ...this.#hsv, v: Number(bright.value) / 100 };
+      this.#update({ redraw: true });
+    });
+
+    format.addEventListener('change', () => {
+      this.format = format.value;
+    });
+
+    output.addEventListener('input', () => {
+      if (this.#format !== 'hex') return;
+      const rgb = parseHex(output.value);
+      output.classList.toggle('invalid', !rgb);
       if (!rgb) return;
       this.#hsv = rgbToHsv(...rgb);
-      this.#render();
-      this.#emitChange();
+      this.#update({ redraw: true });
     });
+
+    copy.addEventListener('click', () => {
+      this.#copyText(formatColor(this.#rgb(), this.#format), 'Skopiowano!');
+    });
+
+    gen.addEventListener('click', () => {
+      this.#setPalette(harmonyPalette(this.#hsv, harmony.value));
+    });
+
+    add.addEventListener('click', () => {
+      const hex = this.value;
+      if (!this.#palette.includes(hex) && this.#palette.length < MAX_PALETTE) {
+        this.#setPalette([...this.#palette, hex]);
+      }
+    });
+
+    copyPal.addEventListener('click', () => {
+      const css = `:root {\n${this.#palette
+        .map((c, i) => `  --color-${i + 1}: ${c};`)
+        .join('\n')}\n}`;
+      this.#copyText(css, 'Skopiowano paletę');
+    });
+
+    clear.addEventListener('click', () => this.#setPalette([]));
   }
 
-  // Przelicza położenie kursora na odcień (kąt) i nasycenie (promień)
+  // Kliknięcie lub przeciągnięcie po kole
   #pick(e) {
-    const rect = this.#canvas.getBoundingClientRect();
+    const rect = this.#els.canvas.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * SIZE - RADIUS;
     const y = ((e.clientY - rect.top) / rect.height) * SIZE - RADIUS;
 
@@ -235,32 +473,180 @@ class ColorWheelPicker extends HTMLElement {
     const s = Math.min(Math.hypot(x, y) / RADIUS, 1);
 
     this.#hsv = { h, s, v: this.#hsv.v };
-    this.#render();
-    this.#emitChange();
+    this.#update();
   }
 
-  // Aktualizuje marker, podgląd i pole tekstowe
-  #render() {
-    const { h, s } = this.#hsv;
-    const hex = this.value;
-    const rad = (h * Math.PI) / 180;
+  // Klawiatura: strzałki zmieniają odcień (lewo/prawo) i nasycenie (góra/dół)
+  #onKey(e) {
+    const step = e.shiftKey ? 10 : 1;
+    const stepS = e.shiftKey ? 0.1 : 0.01;
+    let { h, s } = this.#hsv;
 
-    this.#marker.style.left = `${50 + s * 50 * Math.cos(rad)}%`;
-    this.#marker.style.top = `${50 + s * 50 * Math.sin(rad)}%`;
-    this.#marker.style.background = hex;
-    this.#swatch.style.background = hex;
+    switch (e.key) {
+      case 'ArrowLeft':  h = (h - step + 360) % 360; break;
+      case 'ArrowRight': h = (h + step) % 360; break;
+      case 'ArrowUp':    s = Math.min(1, s + stepS); break;
+      case 'ArrowDown':  s = Math.max(0, s - stepS); break;
+      default: return;
+    }
+    e.preventDefault();
+    this.#hsv = { h, s, v: this.#hsv.v };
+    this.#update();
+  }
+
+  /* ---------- Stan i renderowanie ---------- */
+
+  #rgb() {
+    const { h, s, v } = this.#hsv;
+    return hsvToRgb(h, s, v);
+  }
+
+  // Aktualizacja widoku po zmianie koloru + emisja zdarzenia change
+  #update({ redraw = false } = {}) {
+    if (redraw) this.#drawWheel();
+    this.#render();
+    this.#renderPalette();
+    this.#dispatch('change', { value: this.value });
+  }
+
+  // Rysuje koło barw dla aktualnej jasności (piksel po pikselu)
+  #drawWheel() {
+    const ctx = this.#els.canvas.getContext('2d');
+    const img = ctx.createImageData(SIZE, SIZE);
+    const { v } = this.#hsv;
+
+    for (let y = 0; y < SIZE; y++) {
+      for (let x = 0; x < SIZE; x++) {
+        const dx = x + 0.5 - RADIUS;
+        const dy = y + 0.5 - RADIUS;
+        const dist = Math.hypot(dx, dy) / RADIUS;
+        if (dist > 1) continue;
+
+        let h = (Math.atan2(dy, dx) * 180) / Math.PI;
+        if (h < 0) h += 360;
+
+        const [r, g, b] = hsvToRgb(h, dist, v);
+        const i = (y * SIZE + x) * 4;
+        img.data[i] = r;
+        img.data[i + 1] = g;
+        img.data[i + 2] = b;
+        img.data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  // Marker, podgląd, suwak, pole wyjściowe i wartość formularza
+  #render() {
+    const { h, s, v } = this.#hsv;
+    const rgb = this.#rgb();
+    const hex = toHex(rgb);
+    const rad = (h * Math.PI) / 180;
+    const { marker, preview, bright, output } = this.#els;
+
+    marker.style.left = `${50 + s * 50 * Math.cos(rad)}%`;
+    marker.style.top = `${50 + s * 50 * Math.sin(rad)}%`;
+    marker.style.background = hex;
+    preview.style.background = hex;
+    bright.value = String(Math.round(v * 100));
 
     // Nie nadpisuj pola, w którym użytkownik właśnie pisze
-    if (this.shadowRoot.activeElement !== this.#input) {
-      this.#input.value = hex.toUpperCase();
-      this.#input.classList.remove('invalid');
+    if (this.shadowRoot.activeElement !== output) {
+      output.value = formatColor(rgb, this.#format);
+      output.classList.remove('invalid');
     }
+    output.readOnly = this.#format !== 'hex';
+
+    this.#internals.setFormValue(hex);
   }
 
-  // Zdarzenie 'change' – można go nasłuchiwać z zewnątrz
-  #emitChange() {
-    this.dispatchEvent(new CustomEvent('change', {
-      detail: { value: this.value },
+  // Przebudowa palety (bezpieczna: tekst i style, bez innerHTML)
+  #renderPalette() {
+    const { strip, add, copyPal, clear } = this.#els;
+    const current = this.value;
+    strip.replaceChildren();
+
+    if (this.#palette.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = 'Paleta jest pusta. Dodaj bieżący kolor albo wygeneruj harmonię.';
+      strip.append(empty);
+    }
+
+    for (const hex of this.#palette) {
+      const item = document.createElement('div');
+      item.className = 'item';
+
+      const sw = document.createElement('button');
+      sw.type = 'button';
+      sw.className = 'sw';
+      sw.style.background = hex;
+      sw.setAttribute('aria-label', `Wybierz kolor ${hex.toUpperCase()}`);
+      sw.setAttribute('aria-pressed', String(hex === current));
+      sw.addEventListener('click', () => {
+        this.#hsv = rgbToHsv(...parseHex(hex));
+        this.#update({ redraw: true });
+      });
+
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'rm';
+      rm.textContent = '×';
+      rm.setAttribute('aria-label', `Usuń kolor ${hex.toUpperCase()} z palety`);
+      rm.addEventListener('click', () => {
+        this.#setPalette(this.#palette.filter((c) => c !== hex));
+      });
+
+      const caption = document.createElement('span');
+      caption.className = 'caption';
+      caption.textContent = hex;
+
+      item.append(sw, rm, caption);
+      strip.append(item);
+    }
+
+    add.disabled = this.#palette.length >= MAX_PALETTE || this.#palette.includes(current);
+    copyPal.disabled = this.#palette.length === 0;
+    clear.disabled = this.#palette.length === 0;
+  }
+
+  #setPalette(list) {
+    this.#palette = list.slice(0, MAX_PALETTE);
+    this.#renderPalette();
+    this.#dispatch('palettechange', { palette: [...this.#palette] });
+  }
+
+  /* ---------- Pomocnicze ---------- */
+
+  async #copyText(text, message) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Awaryjnie: kopiowanie przez zaznaczenie tekstu
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      this.shadowRoot.append(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    this.#flash(message);
+  }
+
+  #flash(message) {
+    const { status } = this.#els;
+    status.textContent = message;
+    clearTimeout(this.#statusTimer);
+    this.#statusTimer = setTimeout(() => {
+      status.textContent = '';
+    }, 1800);
+  }
+
+  #dispatch(type, detail) {
+    this.dispatchEvent(new CustomEvent(type, {
+      detail,
       bubbles: true,
       composed: true,
     }));

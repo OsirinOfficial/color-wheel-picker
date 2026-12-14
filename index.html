@@ -6,36 +6,89 @@
   <title>Color Wheel Picker – demo</title>
   <style>
     body {
-      font-family: system-ui, sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      box-sizing: border-box;
+      padding: 32px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #eef2ff 0%, #fdf2f8 100%);
+    }
+    .page {
+      width: 100%;
+      max-width: 460px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 24px;
-      padding: 32px;
-      background: #f5f5f5;
+      gap: 20px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      color: #111827;
+    }
+    form {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .submit {
+      padding: 10px 18px;
+      font: inherit;
+      font-weight: 600;
+      color: #fff;
+      background: #111827;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
     }
     pre {
-      background: #222;
-      color: #eee;
+      width: 100%;
+      box-sizing: border-box;
+      margin: 0;
       padding: 12px 16px;
-      border-radius: 8px;
+      background: #111827;
+      color: #e5e7eb;
+      border-radius: 12px;
+      font-size: 13px;
+      white-space: pre-wrap;
     }
   </style>
   <script type="module" src="./src/color-wheel-picker.js"></script>
 </head>
 <body>
-  <h1>Color Wheel Picker</h1>
+  <div class="page">
+    <h1>Color Wheel Picker</h1>
 
-  <color-wheel-picker id="picker" value="#3498db"></color-wheel-picker>
+    <form id="form">
+      <color-wheel-picker name="kolor" value="#3b82f6"></color-wheel-picker>
+      <button class="submit" type="submit">Wyślij formularz</button>
+    </form>
 
-  <pre id="out">wartość: #3498DB</pre>
+    <pre id="log">Zdarzenia pojawią się tutaj.</pre>
+  </div>
 
-  <script>
-    const picker = document.getElementById('picker');
-    const out = document.getElementById('out');
+  <script type="module">
+    const picker = document.querySelector('color-wheel-picker');
+    const log = document.getElementById('log');
 
     picker.addEventListener('change', (e) => {
-      out.textContent = `wartość: ${e.detail.value.toUpperCase()}`;
+      log.textContent = `change → ${e.detail.value}`;
+    });
+
+    picker.addEventListener('palettechange', (e) => {
+      const list = e.detail.palette;
+      log.textContent = `paleta: ${list.length ? list.join(', ') : '(pusta)'}`;
+    });
+
+    document.getElementById('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const data = new FormData(e.target);
+      log.textContent = `FormData: kolor = ${data.get('kolor')}`;
     });
   </script>
 </body>
