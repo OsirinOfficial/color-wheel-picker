@@ -6,8 +6,11 @@
   "main": "src/color-wheel-picker.js",
   "files": ["src"],
   "scripts": {
-    "start": "npx http-server . -p 8080 -o",
+    "start": "http-server . -p 8080",
     "test": "echo \"Testy zostaną dodane w spotkaniu 4\" && exit 0"
+  },
+  "devDependencies": {
+    "http-server": "^14.1.1"
   },
   "keywords": ["web-components", "custom-element", "color-picker"],
   "license": "MIT"

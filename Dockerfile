@@ -1,6 +1,13 @@
-FROM nginx:1.27-alpine
+FROM node:20-alpine
 
-COPY index.html /usr/share/nginx/html/index.html
-COPY src/ /usr/share/nginx/html/src/
+WORKDIR /app
 
-EXPOSE 80
+# Najpierw zależności, dzięki temu warstwa jest pamiętana w cache
+COPY package*.json ./
+RUN npm install
+
+COPY . .
+
+EXPOSE 8080
+
+CMD ["npm", "start"]
