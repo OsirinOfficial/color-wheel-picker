@@ -1,8 +1,8 @@
-// Funkcje konwersji kolorów – czyste funkcje, bez DOM (łatwe do testowania)
+
 
 const normHue = (h) => ((h % 360) + 360) % 360;
 
-// HSV (h: 0–360, s: 0–1, v: 0–1) -> [r, g, b] (0–255)
+
 export function hsvToRgb(h, s, v) {
   h = normHue(h);
   const c = v * s;
@@ -27,7 +27,7 @@ export function hsvToRgb(h, s, v) {
   return [r, g, b].map((n) => Math.round((n + m) * 255));
 }
 
-// [r, g, b] (0–255) -> HSV
+
 export function rgbToHsv(r, g, b) {
   const rn = r / 255;
   const gn = g / 255;
@@ -45,7 +45,7 @@ export function rgbToHsv(r, g, b) {
   return { h, s: max === 0 ? 0 : d / max, v: max };
 }
 
-// [r, g, b] -> { h: 0–359, s: 0–100 (%), l: 0–100 (%) }
+
 export function rgbToHsl(r, g, b) {
   const { h } = rgbToHsv(r, g, b);
   const max = Math.max(r, g, b) / 255;
@@ -60,12 +60,12 @@ export function rgbToHsl(r, g, b) {
   };
 }
 
-// [r, g, b] -> "#rrggbb"
+
 export function toHex([r, g, b]) {
   return '#' + [r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('');
 }
 
-// "#rgb" / "#rrggbb" / "rrggbb" -> [r, g, b] lub null
+
 export function parseHex(str) {
   const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(str ?? '').trim());
   if (!m) return null;
@@ -74,7 +74,7 @@ export function parseHex(str) {
   return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
 }
 
-// Tekst koloru w wybranym formacie
+
 export function formatColor(rgb, format = 'hex') {
   const [r, g, b] = rgb;
   if (format === 'rgb') return `rgb(${r}, ${g}, ${b})`;
@@ -85,7 +85,7 @@ export function formatColor(rgb, format = 'hex') {
   return toHex(rgb).toUpperCase();
 }
 
-// Przesunięcia odcienia dla harmonii kolorów
+
 const HARMONY_OFFSETS = {
   complementary: [0, 180],
   analogous: [-30, 0, 30],
@@ -93,7 +93,7 @@ const HARMONY_OFFSETS = {
   tetradic: [0, 90, 180, 270],
 };
 
-// Zwraca listę kolorów HEX na podstawie koloru bazowego (HSV)
+
 export function harmonyPalette({ h, s, v }, type) {
   if (type === 'monochromatic') {
     return [0.2, 0.4, 0.6, 0.8, 1].map((val) => toHex(hsvToRgb(h, s, val)));

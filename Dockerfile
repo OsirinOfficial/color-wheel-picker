@@ -2,7 +2,8 @@ FROM node:20-alpine
 
 WORKDIR /app
 
-# Najpierw zależności, dzięki temu warstwa jest pamiętana w cache
+ENV CYPRESS_INSTALL_BINARY=0
+
 COPY package*.json ./
 RUN npm install
 

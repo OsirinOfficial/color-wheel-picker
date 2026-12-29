@@ -1,4 +1,8 @@
 .git
 .devcontainer
 node_modules
+coverage
+cypress/videos
+cypress/screenshots
 *.md
+Dockerfile*
