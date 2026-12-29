@@ -1,4 +1,3 @@
-cat > Jenkinsfile << 'EOF'
 pipeline {
     agent any
 
@@ -50,4 +49,3 @@ pipeline {
         failure { echo 'Pipeline zakończony błędem. Sprawdź logi poszczególnych etapów.' }
     }
 }
-EOF
